@@ -1,0 +1,47 @@
+import sqlite3
+from models import File
+
+from pathlib import Path
+
+db_path = Path("app_data.db")
+
+def init_db(conn: sqlite3.Connection):
+
+    with conn:
+
+        conn.execute("Pragma journal_mode = WAL")
+
+        schema = """
+        CREATE TABLE IF NOT EXISTS jobs (
+        id VARCHAR PRIMARY KEY NOT NULL CHECK(length(id) == 36),
+        filename TEXT NOT NULL,
+        status TEXT NOT NULL
+        );
+        """
+
+        conn.executescript(schema)
+
+def get_db_conn():
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def insert_job(conn: sqlite3.Connection, file: File):
+
+    insert_query = "INSERT INTO jobs (id, filename, status) VALUES (?, ?, ?)"
+
+    with conn:
+        conn.execute(insert_query, (file.id, file.filename, file.status))
+
+
+def get_job(conn: sqlite3.Connection, job_id: str):
+
+    get_query = "SELECT id, filename, status FROM jobs where id = ?"
+
+    returned_row = conn.execute(get_query, (job_id,)).fetchone()
+
+    return dict(returned_row) if returned_row else None

@@ -1,17 +1,10 @@
 from uuid import uuid4
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict
+from database import get_db_conn
+from models import Input_File, File
 
 
 app = FastAPI()
-
-class Input_File(BaseModel):
-    model_config = ConfigDict(extra = 'forbid')
-    filename: str
-
-class File(Input_File):
-    id: str
-    status: str
 
 
 jobs = {}
