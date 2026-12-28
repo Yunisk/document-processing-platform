@@ -5,8 +5,8 @@ from pathlib import Path
 
 db_path = Path("app_data.db")
 
-def init_db(conn: sqlite3.Connection):
-
+def init_db():
+    conn = sqlite3.connect(db_path)
     with conn:
 
         conn.execute("Pragma journal_mode = WAL")
@@ -20,9 +20,11 @@ def init_db(conn: sqlite3.Connection):
         """
 
         conn.executescript(schema)
+    conn.close()
+
 
 def get_db_conn():
-    conn = sqlite3.connect(db_path)
+    conn = sqlite3.connect(db_path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     try:
         yield conn
@@ -45,3 +47,4 @@ def get_job(conn: sqlite3.Connection, job_id: str):
     returned_row = conn.execute(get_query, (job_id,)).fetchone()
 
     return dict(returned_row) if returned_row else None
+

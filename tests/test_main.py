@@ -5,22 +5,21 @@ import main
 from fastapi.testclient import TestClient
 from main import app
 from uuid import uuid4
+import database
 
-client = TestClient(app)
 
-@pytest.fixture(autouse=True)
-def reset_jobs(monkeypatch):
-    fresh_jobs = {}
-    monkeypatch.setattr(main, "jobs", fresh_jobs)
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "db_path", tmp_path / "test.db")
+    with TestClient(app) as test_client:
+        yield test_client
 
-    return fresh_jobs
-
-def test_health_endpoint():
+def test_health_endpoint(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "healthy"}
 
-def test_create_job():
+def test_create_job(client):
     input_file = {"filename": "fileone"}
     response = client.post("/jobs", json=input_file)
     assert response.status_code == 201
@@ -30,7 +29,7 @@ def test_create_job():
     parsed_uuid = uuid.UUID(file_data["id"])
     assert parsed_uuid.version == 4
 
-def test_get_job():
+def test_get_job(client):
     input_file = {"filename": "fileone"}
     post_response = client.post("/jobs", json=input_file)
     assert post_response.status_code == 201
@@ -41,14 +40,14 @@ def test_get_job():
     get_data = get_response.json()
     assert get_data == post_data
 
-def test_get_unknown_job():
+def test_get_unknown_job(client):
     random_uuid = str(uuid.uuid4())
     get_response = client.get(f"/jobs/{random_uuid}")
     
     assert get_response.status_code == 404
     assert get_response.json()["detail"] == f"Job: {random_uuid} not found"
 
-def test_missing_filename():
+def test_missing_filename(client):
     input_file = {}
     post_response = client.post("/jobs", json=input_file)
     assert post_response.status_code == 422
@@ -58,7 +57,7 @@ def test_missing_filename():
     assert error["type"] == "missing"
     assert error["loc"] == ["body","filename"]
 
-def test_unauth_fields():
+def test_unauth_fields(client):
     random_uuid = str(uuid.uuid4())
     input_file = {"filename": "fileone",
                   "status": "active",
@@ -86,7 +85,7 @@ def test_unauth_fields():
     assert expected_status_error in details
     assert expected_id_error in details
 
-def test_duplicate_filenames():
+def test_duplicate_filenames(client):
     input_file_one = {"filename": "fileone"}
     response = client.post("/jobs", json=input_file_one)
     assert response.status_code == 201
@@ -115,3 +114,6 @@ def test_duplicate_filenames():
     assert get_data_one == file_data_one
     assert get_data_two == file_data_two
 
+def test_client_uses_temp_db(client, tmp_path):
+    assert database.db_path.parent == tmp_path
+    assert database.db_path.exists()
