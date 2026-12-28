@@ -15,7 +15,9 @@ def init_db():
         CREATE TABLE IF NOT EXISTS jobs (
         id VARCHAR PRIMARY KEY NOT NULL CHECK(length(id) == 36),
         filename TEXT NOT NULL,
-        status TEXT NOT NULL
+        text TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL,
+        summary TEXT
         );
         """
 
@@ -34,15 +36,15 @@ def get_db_conn():
 
 def insert_job(conn: sqlite3.Connection, file: File):
 
-    insert_query = "INSERT INTO jobs (id, filename, status) VALUES (?, ?, ?)"
+    insert_query = "INSERT INTO jobs (id, filename, text, status) VALUES (?, ?, ?, ?)"
 
     with conn:
-        conn.execute(insert_query, (file.id, file.filename, file.status))
+        conn.execute(insert_query, (file.id, file.filename, file.text, file.status))
 
 
 def get_job(conn: sqlite3.Connection, job_id: str):
 
-    get_query = "SELECT id, filename, status FROM jobs where id = ?"
+    get_query = "SELECT id, filename, text, status, summary FROM jobs where id = ?"
 
     returned_row = conn.execute(get_query, (job_id,)).fetchone()
 
