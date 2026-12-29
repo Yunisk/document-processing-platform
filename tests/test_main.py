@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from main import app
 from uuid import uuid4
 import database
+from summarizer import SummaryError
 
 
 @pytest.fixture()
@@ -13,6 +14,11 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "db_path", tmp_path / "test.db")
     with TestClient(app) as test_client:
         yield test_client
+
+@pytest.fixture
+def job(client):
+    body = {"filename": "a.txt", "text": "A long document."}
+    return client.post("/jobs", json=body).json()
 
 def test_health_endpoint(client):
     response = client.get("/health")
@@ -117,3 +123,28 @@ def test_duplicate_filenames(client):
 def test_client_uses_temp_db(client, tmp_path):
     assert database.db_path.parent == tmp_path
     assert database.db_path.exists()
+
+
+def test_summary_success(client, job, monkeypatch):
+    monkeypatch.setattr(main, "summarize", lambda text: "A short summary.")
+
+    response = client.post(f"/jobs/{job['id']}/summary")
+    assert response.status_code == 200
+
+    saved = client.get(f"/jobs/{job['id']}").json()
+    assert saved["status"] == "complete"
+    assert saved["summary"] == "A short summary."
+
+
+def test_summary_ai_failure(client, job, monkeypatch):
+    def broken_summarize(text):
+        raise SummaryError("Gemini is down")
+
+    monkeypatch.setattr(main, "summarize", broken_summarize)
+
+    response = client.post(f"/jobs/{job['id']}/summary")
+    assert response.status_code == 502
+
+    saved = client.get(f"/jobs/{job['id']}").json()
+    assert saved["status"] == "failed"
+    assert saved["summary"] is None

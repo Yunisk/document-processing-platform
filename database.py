@@ -50,3 +50,9 @@ def get_job(conn: sqlite3.Connection, job_id: str):
 
     return dict(returned_row) if returned_row else None
 
+
+def save_summary(conn: sqlite3.Connection, job_id: str, status:str, summary: str | None = None):
+    update_query = "UPDATE jobs SET status = ?, summary = ? WHERE id =?"
+
+    with conn:
+        conn.execute(update_query, (status, summary, job_id))

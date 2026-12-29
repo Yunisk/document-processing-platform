@@ -1,10 +1,13 @@
 import sqlite3
+import logging
 from uuid import uuid4
 from fastapi import Depends, FastAPI, HTTPException
-from database import get_db_conn, insert_job, get_job, init_db
+from database import get_db_conn, insert_job, get_job, init_db, save_summary
 from models import Input_File, File
 from contextlib import asynccontextmanager
+from summarizer import SummaryError, summarize
 
+logger = logging.getLogger("uvicorn.error")
 
 
 @asynccontextmanager
@@ -37,3 +40,21 @@ def get_file(job_id: str, conn: sqlite3.Connection = Depends(get_db_conn)):
         return file
     raise HTTPException(status_code=404, detail=f"Job: {job_id} not found")
 
+@app.post("/jobs/{job_id}/summary", status_code=200)
+def create_summary(job_id: str, conn: sqlite3.Connection = Depends(get_db_conn)):
+    file = get_job(conn, job_id)
+
+    if file is None:
+        raise HTTPException(status_code=404, detail=f"Job: {job_id} not found")
+    if not file["text"].strip():
+        raise HTTPException(status_code=400, detail="This job has no text to summarize")
+
+    try:
+        summary = summarize(file["text"])
+    except SummaryError as err:
+        logger.error("Summary failed for job %s: %s", job_id, err)
+        save_summary(conn, job_id, "failed")
+        raise HTTPException(status_code=502, detail="The AI summary failed. Please try again.")
+
+    save_summary(conn, job_id, "complete", summary)
+    return get_job(conn, job_id)
