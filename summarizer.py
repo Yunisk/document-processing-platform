@@ -15,7 +15,7 @@ class SummaryError(Exception):
 
 def summarize(text: str) -> str:
     try:
-        client = genai.Client(http_options=types.HttpOptions(timeout=30_00))
+        client = genai.Client(http_options=types.HttpOptions(timeout=30_000))
         result = client.interactions.create(
             model=MODEL,
             system_instruction=INSTRUCTIONS,
