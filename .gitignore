@@ -9,3 +9,7 @@ CLAUDE.md
 build-plan.md
 app_data.db-shm
 app_data.db-wal
+.terraform/
+*.tfstate*
+*.tfvars
+.terraform.lock.hcl
