@@ -7,3 +7,5 @@ app_data.db
 CLAUDE.md
 .vscode
 build-plan.md
+app_data.db-shm
+app_data.db-wal
