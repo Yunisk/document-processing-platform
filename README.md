@@ -1,3 +1,5 @@
+Deployed to AWS EC2 with Terraform (see `infra/`).
+
 # Document Processing API
 
 A small API that stores documents, tracks each one as a job, and uses AI to summarize them.
